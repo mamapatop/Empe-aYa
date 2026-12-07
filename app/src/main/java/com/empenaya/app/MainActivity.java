@@ -3,10 +3,31 @@ import android.app.*;import android.os.*;import android.content.*;import android
 public class MainActivity extends Activity {
  LinearLayout root; android.content.SharedPreferences prefs; JSONArray loans; int green=0xff48df91; long initial=2500000; 
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("ledger",0);try{loans=new JSONArray(prefs.getString("loans","[]"));}catch(Exception e){loans=new JSONArray();}initial=prefs.getLong("initial",2500000);home();}
- void screen(String title){ScrollView s=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(24,48,24,48);root.setBackgroundColor(0xff101412);s.addView(root);setContentView(s);label(title,28);}
- void label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(Color.WHITE);t.setPadding(0,12,0,12);root.addView(t);}
- void button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setTextColor(Color.BLACK);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(green));root.addView(b);b.setOnClickListener(v->r.run());}
- EditText field(String hint,String value,boolean numeric){EditText e=new EditText(this);e.setHint(hint);e.setText(value);e.setTextColor(Color.WHITE);e.setHintTextColor(0xffaaaaaa);if(numeric)e.setInputType(8194);root.addView(e);return e;}
+
+ TextView pageTitle; LinearLayout pageContent; LinearLayout navArea;
+ void screen(String title){
+  ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(bg);
+  root=column();root.setPadding(17,21,17,20);sc.addView(root);setContentView(sc);
+  LinearLayout top=row();top.setPadding(2,0,2,12);
+  TextView back=txt("‹",38,lime,true);back.setPadding(1,0,16,0);top.addView(back);back.setOnClickListener(v->home());
+  LinearLayout brand=column();brand.addView(txt("◆  Empeña Ya",22,Color.WHITE,true));brand.addView(txt("EMPEÑOS  •  PRÉSTAMOS  •  CONTROL",10,0xff97ab9f,false));top.addView(brand);root.addView(top);
+  LinearLayout titleLine=row();TextView glyph=txt(glyphFor(title),30,lime,true);glyph.setGravity(Gravity.CENTER);glyph.setBackground(shape(0xff073d1c,18,0xff245637));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(56,56);titleLine.addView(glyph,ip);
+  LinearLayout titleBlock=column();titleBlock.setPadding(12,0,0,0);titleBlock.addView(txt(title,23,Color.WHITE,true));titleBlock.addView(txt(subtitleFor(title),12,0xffacb9af,false));titleLine.addView(titleBlock);
+  LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.setMargins(0,17,0,17);root.addView(titleLine,hp);
+  pageContent=column();root.addView(pageContent,new LinearLayout.LayoutParams(-1,-2));
+ }
+ String glyphFor(String title){if(title.contains("Calculadora"))return "▦";if(title.contains("Nuevo"))return "◇";if(title.contains("Capital"))return "◉";if(title.contains("Reporte"))return "▥";return "▤";}
+ String subtitleFor(String title){if(title.contains("Calculadora"))return "Calcula intereses y el total a cobrar";if(title.contains("Nuevo"))return "Registra un préstamo con garantía";if(title.contains("Capital"))return "Gestiona el capital de tu negocio";if(title.contains("Reporte"))return "Resumen y rendimiento del negocio";return "Consulta y administra tus empeños";}
+ void label(String value,int size){TextView t=txt(value,size,Color.WHITE,false);t.setPadding(3,10,3,10);root.addView(t);}
+ void button(String value,Runnable action){TextView b=txt(value,16,0xff07170c,true);b.setGravity(Gravity.CENTER);b.setPadding(12,16,12,16);b.setBackground(shape(0xff36e976,16,0xff43f88a));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=13;root.addView(b,p);b.setOnClickListener(v->action.run());}
+ EditText field(String hint,String value,boolean numeric){EditText e=new EditText(this);e.setSingleLine(true);e.setText(value);e.setHint(hint);e.setTextSize(16);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff71887b);e.setPadding(15,12,15,12);e.setBackground(shape(0xff1b2922,12,0xff3a5445));if(numeric)e.setInputType(8194);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=6;root.addView(e,p);return e;}
+ void section(String heading,String detail){TextView h=txt(heading,17,Color.WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,18,0,5);root.addView(h,p);if(detail!=null){TextView d=txt(detail,12,0xff9bb0a2,false);root.addView(d);}}
+ LinearLayout panel(){LinearLayout c=column();c.setPadding(14,15,14,17);c.setBackground(shape(0xff111e17,19,0xff345342));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,8,0,9);root.addView(c,p);return c;}
+ TextView small(String content,int color){return txt(content,13,color,false);}
+ void fieldBox(LinearLayout box,String caption,EditText edit,String icon){LinearLayout header=row();TextView symbol=txt(icon,20,lime,true);header.addView(symbol);TextView lbl=txt("  "+caption,13,0xffd8e8db,true);header.addView(lbl);LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.topMargin=12;box.addView(header,l);if(edit.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)edit.getParent()).removeView(edit);box.addView(edit);}
+ void footer(int active){LinearLayout bar=row();bar.setPadding(4,8,4,8);bar.setBackground(shape(0xff142019,20,0xff34513f));LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=20;root.addView(bar,fp);nav(bar,"⌂","Inicio",active==0,()->home());nav(bar,"✚","Nuevo",active==1,()->form(false));nav(bar,"▦","Calculadora",active==2,()->form(true));nav(bar,"▤","Empeños",active==3,()->list());nav(bar,"▥","Reportes",active==4,()->reports());}
+ void backButton(){TextView b=txt("←  Volver al inicio",15,0xffb4ddc0,true);b.setGravity(Gravity.CENTER);b.setPadding(8,16,8,16);root.addView(b);b.setOnClickListener(v->home());}
+
  String money(long c){return String.format(Locale.US,"RD$%,.2f",c/100.0);}
  long cents(EditText e){return new java.math.BigDecimal(e.getText().toString()).movePointRight(2).setScale(0,java.math.RoundingMode.HALF_UP).longValueExact();}
  void msg(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
@@ -52,8 +73,124 @@ public class MainActivity extends Activity {
  void reports(){screen("Reportes");label("Capital disponible: "+money(available()),20);label("Capital prestado: "+money(outstanding()),20);label("Intereses cobrados este mes: "+money(earnings(true)),20);label("Intereses cobrados en total: "+money(earnings(false)),20);label("Empeños registrados: "+loans.length(),20);button("Volver",()->home());}
 
  long interest(long amount,double rate,long days){return Math.round(amount*rate/100*days/30);}
- void form(boolean calc){screen(calc?"Calculadora":"Nuevo empeño");EditText name=field("Nombre del cliente","",false), phone=field("Teléfono / identificación","",false), item=field("Garantía y número de serie","",false), amount=field("Monto RD$","3000",true), rate=field("Interés mensual %","5",true), days=field("Días","7",true);label("Tasa de ejemplo: valida su legalidad antes de prestar.",14);button(calc?"Calcular":"Registrar",()->{try{long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();long g=interest(a,r,d);if(calc){new AlertDialog.Builder(this).setMessage("Interés: "+money(g)+"\nTotal: "+money(a+g)).setPositiveButton("Aceptar",null).show();return;}if(name.length()==0||item.length()==0||a>available()){msg("Completa cliente y garantía; verifica el saldo disponible");return;}JSONObject x=new JSONObject();x.put("name",name.getText());x.put("phone",phone.getText());x.put("item",item.getText());x.put("amount",a);x.put("balance",a);x.put("rate",r);x.put("date",LocalDate.now().toString());x.put("last",LocalDate.now().toString());x.put("due",LocalDate.now().plusDays(d).toString());x.put("accrued",0);x.put("payments",new JSONArray());loans.put(x);save();home();}catch(Exception ex){msg("Revisa los datos numéricos");}});button("Volver",()->home());}
- void list(){screen("Empeños");for(int i=0;i<loans.length();i++){final int k=i;JSONObject x=loans.optJSONObject(i);button(x.optString("name")+" · "+x.optString("item")+"\n"+money(x.optLong("balance"))+" · "+x.optString("due"),()->detail(k));}button("Volver",()->home());}
+
+ void form(boolean calc){
+  screen(calc?"Calculadora":"Nuevo empeño");
+  LinearLayout c=panel();c.addView(txt(calc?"SIMULADOR DE PRÉSTAMOS":"INFORMACIÓN DEL EMPEÑO",14,lime,true));
+  EditText name=null,phone=null,item=null;
+  if(!calc){
+   name=field("Nombre completo","",false);fieldBox(c,"Cliente",name,"♙");
+   phone=field("(809) 000-0000","",false);fieldBox(c,"Teléfono / identificación",phone,"☎");
+   item=field("Ej.: celular Samsung, número de serie...","",false);fieldBox(c,"Artículo en garantía",item,"⬡");
+  }
+  EditText amount=field("Monto RD$","3000",true);fieldBox(c,"Monto (RD$)",amount,"◉");
+  EditText rate=field("Tasa de interés mensual %","5",true);fieldBox(c,"Interés mensual (%)",rate,"%");
+  EditText days=field("Días del empeño","7",true);fieldBox(c,"Duración (días)",days,"▣");
+  final EditText n=name,t=phone,it=item;
+  if(calc){
+   LinearLayout results=panel();results.addView(txt("RESULTADO ESTIMADO",14,lime,true));TextView interestText=txt("Interés:  —",19,Color.WHITE,true);interestText.setPadding(0,14,0,7);results.addView(interestText);TextView totalText=txt("Total a cobrar:  —",22,lime,true);results.addView(totalText);
+   button("▦  CALCULAR INTERÉS",()->{try{long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();long g=interest(a,r,d);interestText.setText("Interés:  "+money(g));totalText.setText("Total a cobrar:  "+money(a+g));}catch(Exception ex){msg("Revisa el monto, la tasa y los días");}});
+   TextView note=small("Cálculo simple por días / 30. Verifica que la tasa cumpla la normativa aplicable.",0xffb0c1b4);note.setPadding(2,16,2,9);root.addView(note);
+  }else{
+   button("✓  REGISTRAR EMPEÑO",()->{try{
+    long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());
+    if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();
+    if(n.getText().toString().trim().isEmpty()||it.getText().toString().trim().isEmpty()||a>available()){msg("Completa cliente y garantía; verifica el saldo disponible");return;}
+    JSONObject x=new JSONObject();x.put("name",n.getText().toString().trim());x.put("phone",t.getText().toString());x.put("item",it.getText().toString().trim());x.put("amount",a);x.put("balance",a);x.put("rate",r);x.put("date",LocalDate.now().toString());x.put("last",LocalDate.now().toString());x.put("due",LocalDate.now().plusDays(d).toString());x.put("accrued",0);x.put("payments",new JSONArray());loans.put(x);save();home();
+   }catch(Exception ex){msg("Revisa los datos numéricos");}});
+   TextView balance=small("Saldo disponible para prestar: "+money(available()),0xffa9c3b3);balance.setGravity(Gravity.CENTER);balance.setPadding(0,12,0,7);root.addView(balance);
+  }
+  footer(calc?2:1);
+ }
+
+
+ void list(){list("Todos");}
+ void list(String filter){
+  screen("Empeños y vencimientos");
+  EditText search=field("Buscar cliente o garantía...","",false);
+  LinearLayout tabs=row();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.setMargins(0,13,0,7);root.addView(tabs,tp);
+  for(String fl:new String[]{"Todos","Activos","Próximos","Vencidos"}){
+   TextView tab=txt(fl,12,fl.equals(filter)?0xff09160b:0xffd6e7dc,true);tab.setGravity(Gravity.CENTER);tab.setPadding(4,12,4,12);tab.setBackground(shape(fl.equals(filter)?0xff35e876:0xff1a2a20,11,0xff3c5444));
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(2,0,2,0);tabs.addView(tab,p);tab.setOnClickListener(v->list(fl));
+  }
+  LinearLayout results=column();root.addView(results);renderLoans(results,filter,"");
+  search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){renderLoans(results,filter,s.toString());}public void afterTextChanged(android.text.Editable e){}});
+  footer(3);
+ }
+ void renderLoans(LinearLayout target,String filter,String query){
+  target.removeAllViews();int count=0;LocalDate now=LocalDate.now();
+  for(int k=loans.length()-1;k>=0;k--){
+   JSONObject x=loans.optJSONObject(k);if(x==null)continue;
+   String name=x.optString("name"),item=x.optString("item");
+   if(!(name+" "+item).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))continue;
+   long balance=x.optLong("balance");long remaining=9999;try{remaining=ChronoUnit.DAYS.between(now,LocalDate.parse(x.optString("due")));}catch(Exception ignored){}
+   boolean closed=balance<=0;String status=closed?"Pagado":remaining<0?"Vencido":remaining<=7?"Próximo":"Activo";
+   if(filter.equals("Activos")&&closed)continue;
+   if(filter.equals("Próximos")&&(closed||remaining<0||remaining>7))continue;
+   if(filter.equals("Vencidos")&&(closed||remaining>=0))continue;
+   LinearLayout box=column();box.setPadding(13,13,13,13);box.setBackground(shape(0xff15221b,15,0xff395344));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.setMargins(0,7,0,5);target.addView(box,bp);
+   LinearLayout top=row();TextView client=txt("♙  "+name,16,Color.WHITE,true);top.addView(client,new LinearLayout.LayoutParams(0,-2,1));
+   int statusColor=closed?0xffa4b2aa:remaining<0?0xffff776d:remaining<=7?0xffffd44d:lime;
+   TextView badge=txt(status,12,statusColor,true);badge.setPadding(9,4,9,4);badge.setBackground(shape(0xff0b1610,12,statusColor));top.addView(badge);box.addView(top);
+   TextView product=small("    "+item,0xffadbdaf);product.setPadding(0,6,0,6);box.addView(product);
+   box.addView(txt("    "+money(balance),19,Color.WHITE,true));
+   TextView due=small("▣  Vence: "+x.optString("due")+"  ·  "+(remaining<0?Math.abs(remaining)+" días de atraso":remaining+" días restantes"),statusColor);due.setPadding(0,10,0,0);box.addView(due);
+   final int index=k;box.setOnClickListener(v->detail(index));count++;
+  }
+  if(count==0){TextView empty=txt("▣\nNo se encontraron empeños",17,0xff9db7a5,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,50,0,50);target.addView(empty);}
+ }
+
  long accrued(JSONObject x){return x.optLong("accrued")+interest(x.optLong("balance"),x.optDouble("rate"),Math.max(0,ChronoUnit.DAYS.between(LocalDate.parse(x.optString("last")),LocalDate.now())));}
- void detail(int k){JSONObject x=loans.optJSONObject(k);screen(x.optString("name"));label(x.optString("item")+"\n"+x.optString("phone")+"\nVence: "+x.optString("due"),18);long g=accrued(x);label("Capital pendiente: "+money(x.optLong("balance"))+"\nInterés acumulado: "+money(g),20);EditText p=field("Pago recibido RD$","",true);button("Registrar pago",()->{try{long a=cents(p),b=x.optLong("balance"),i=accrued(x);if(a<=0||a>b+i)throw new Exception();long ip=Math.min(a,i),cp=a-ip;JSONObject pay=new JSONObject();pay.put("date",LocalDate.now().toString());pay.put("interest",ip);pay.put("principal",cp);x.optJSONArray("payments").put(pay);x.put("balance",b-cp);x.put("accrued",i-ip);x.put("last",LocalDate.now().toString());save();detail(k);}catch(Exception ex){msg("Pago inválido o superior a la deuda");}});JSONArray ps=x.optJSONArray("payments");for(int j=0;j<ps.length();j++){JSONObject y=ps.optJSONObject(j);label(y.optString("date")+" · Capital "+money(y.optLong("principal"))+" · Interés "+money(y.optLong("interest")),14);}button("Volver",()->list());}
+
+ void detail(int k){
+  JSONObject x=loans.optJSONObject(k);if(x==null){list();return;}
+  screen("Detalle de empeño");
+  LinearLayout client=panel();client.addView(txt("♙  "+x.optString("name"),20,Color.WHITE,true));
+  client.addView(small("☎  "+x.optString("phone"),0xffbbd7c4));
+  fieldRow(client,"⬡  Garantía",x.optString("item"));
+  fieldRow(client,"▣  Fecha del empeño",x.optString("date"));
+  fieldRow(client,"▣  Fecha de vencimiento",x.optString("due"));
+  long g=accrued(x);fieldRow(client,"◉  Capital pendiente",money(x.optLong("balance")));
+  fieldRow(client,"%  Interés acumulado",money(g));
+  LinearLayout pay=panel();pay.addView(txt("REGISTRAR PAGO",15,lime,true));
+  EditText payment=field("Monto recibido (RD$)","",true);fieldBox(pay,"Importe recibido",payment,"◉");
+  button("▣  REGISTRAR PAGO",()->{
+   try{long a=cents(payment),b=x.optLong("balance"),i=accrued(x);if(a<=0||a>b+i)throw new Exception();
+    long ip=Math.min(a,i),cp=a-ip;JSONObject p=new JSONObject();p.put("date",LocalDate.now().toString());p.put("interest",ip);p.put("principal",cp);
+    x.optJSONArray("payments").put(p);x.put("balance",b-cp);x.put("accrued",i-ip);x.put("last",LocalDate.now().toString());save();detail(k);
+   }catch(Exception ex){msg("Pago inválido o superior a la deuda");}
+  });
+  LinearLayout history=panel();history.addView(txt("◷  HISTORIAL DE PAGOS",16,lime,true));
+  JSONArray ps=x.optJSONArray("payments");if(ps==null||ps.length()==0){TextView none=small("Todavía no se han registrado pagos.",0xffa8b6ac);none.setPadding(0,15,0,3);history.addView(none);}
+  else for(int j=ps.length()-1;j>=0;j--){JSONObject p=ps.optJSONObject(j);fieldRow(history,p.optString("date"),"Interés "+money(p.optLong("interest"))+"  •  Capital "+money(p.optLong("principal")));}
+  footer(3);
+ }
+ void fieldRow(LinearLayout area,String name,String value){LinearLayout r=row();r.setPadding(2,12,2,12);TextView left=txt(name,13,0xffafc2b3,false);r.addView(left,new LinearLayout.LayoutParams(0,-2,1));TextView right=txt(value,13,Color.WHITE,true);right.setGravity(Gravity.RIGHT);r.addView(right,new LinearLayout.LayoutParams(0,-2,1));area.addView(r);View line=new View(this);line.setBackgroundColor(0xff2b4434);area.addView(line,new LinearLayout.LayoutParams(-1,1));}
+ void capitalScreen(){
+  screen("Capital aportado");
+  LinearLayout main=panel();main.addView(txt("CAPITAL ACTUAL",14,0xffb8d2bf,true));TextView val=txt(money(initial),30,lime,true);val.setPadding(0,12,0,9);main.addView(val);
+  LinearLayout edit=panel();edit.addView(txt("✎  ACTUALIZAR CAPITAL",16,Color.WHITE,true));EditText e=field("Monto total aportado",String.format(Locale.US,"%.2f",initial/100.0),true);fieldBox(edit,"Capital en RD$",e,"◉");
+  button("▣  GUARDAR CAPITAL",()->{try{long n=cents(e);if(n<0||n+earnings(false)<outstanding())throw new Exception();initial=n;save();home();}catch(Exception ex){msg("Capital inválido: no puede ser menor al capital prestado neto");}});
+  LinearLayout summary=panel();summary.addView(txt("▥  RESUMEN FINANCIERO",16,Color.WHITE,true));
+  fieldRow(summary,"Capital inicial",money(initial));fieldRow(summary,"Capital prestado",money(outstanding()));fieldRow(summary,"Disponible",money(available()));
+  footer(0);
+ }
+ void reports(){
+  screen("Reportes");
+  LinearLayout stats=row();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,9);root.addView(stats,p);
+  reportTile(stats,"▣  Disponible",money(available()));reportTile(stats,"◉  Prestado",money(outstanding()));
+  LinearLayout stats2=row();root.addView(stats2,new LinearLayout.LayoutParams(-1,-2));
+  reportTile(stats2,"%  Intereses del mes",money(earnings(true)));reportTile(stats2,"↗  Intereses totales",money(earnings(false)));
+  LinearLayout summary=panel();summary.addView(txt("▥  RENDIMIENTO DEL NEGOCIO",16,lime,true));
+  fieldRow(summary,"Empeños registrados",String.valueOf(loans.length()));
+  int active=0,closed=0,overdue=0;for(int i=0;i<loans.length();i++){JSONObject x=loans.optJSONObject(i);if(x==null)continue;if(x.optLong("balance")<=0){closed++;continue;}active++;try{if(LocalDate.parse(x.optString("due")).isBefore(LocalDate.now()))overdue++;}catch(Exception ignored){}}
+  fieldRow(summary,"Empeños activos",String.valueOf(active));fieldRow(summary,"Empeños pagados",String.valueOf(closed));fieldRow(summary,"Empeños vencidos",String.valueOf(overdue));
+  LinearLayout goal=panel();goal.addView(txt("META MENSUAL DE INTERESES",14,Color.WHITE,true));TextView amount=txt(money(earnings(true))+" / RD$5,000.00",19,lime,true);amount.setPadding(0,13,0,13);goal.addView(amount);
+  ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(500000);progress.setProgress((int)Math.min(500000,earnings(true)));progress.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));goal.addView(progress,new LinearLayout.LayoutParams(-1,9));
+  footer(4);
+ }
+ void reportTile(LinearLayout parent,String title,String amount){
+  LinearLayout tile=column();tile.setPadding(12,16,9,17);tile.setBackground(shape(0xff10291b,17,0xff336c47));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(3,3,3,3);parent.addView(tile,p);tile.addView(txt(title,12,0xffc1d6c6,true));TextView value=txt(amount,17,lime,true);value.setPadding(0,12,0,0);tile.addView(value);
+ }
+
 }
