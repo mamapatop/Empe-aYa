@@ -1,0 +1,3 @@
+EMPEÑA YA — prototipo 0.1
+Abrir la carpeta EmpenaYa en Android Studio con JDK 17, SDK 35 y Gradle 8.9. Sincronizar y usar Build > Build APK(s). No incluye wrapper; usar una instalación compatible de Gradle o generar wrapper con gradle wrapper --gradle-version 8.9.
+Datos locales en SharedPreferences; no desinstalar ni borrar datos. Prototipo sin PIN, cifrado, fotos, PDF, respaldo ni notificaciones. No usar con datos reales hasta incorporar seguridad y probar. Interés simple por días / 30; pagos primero a interés acumulado y luego a capital. No incluye gastos, mora ni ejecución de garantías. Tasa de ejemplo no validada legalmente. No compilado en este entorno.
