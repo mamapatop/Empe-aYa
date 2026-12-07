@@ -1,5 +1,5 @@
 package com.empenaya.app;
-import android.app.*;import android.os.*;import android.content.*;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.widget.*;import android.view.*;import org.json.*;import java.time.*;import java.time.temporal.ChronoUnit;import java.util.*;
+import android.app.*;import android.net.Uri;import android.os.*;import android.content.*;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.widget.*;import android.view.*;import org.json.*;import java.time.*;import java.time.temporal.ChronoUnit;import java.util.*;
 public class MainActivity extends Activity {
  LinearLayout root; android.content.SharedPreferences prefs; JSONArray loans; int green=0xff48df91; long initial=2500000; 
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("ledger",0);try{loans=new JSONArray(prefs.getString("loans","[]"));}catch(Exception e){loans=new JSONArray();}initial=prefs.getLong("initial",2500000);home();}
@@ -73,16 +73,30 @@ public class MainActivity extends Activity {
  void form(boolean calc){
   screen(calc?"Calculadora":"Nuevo empeño");
   LinearLayout c=panel();c.addView(txt(calc?"SIMULADOR DE PRÉSTAMOS":"INFORMACIÓN DEL EMPEÑO",14,lime,true));
-  EditText name=null,phone=null,item=null;
+  EditText name=null,phone=null,item=null,identification=null,address=null,serial=null;
+  EditText rapidValue=field("Valor de venta rápida del artículo","10000",true);
+  fieldBox(c,"Valor estimado de venta rápida (RD$)",rapidValue,"◇");
+  LinearLayout valBox=panel();valBox.addView(txt("EVALUACIÓN DE LA GARANTÍA",14,lime,true));
+  TextView percentText=txt("Porcentaje a prestar: 40%",14,Color.WHITE,true);valBox.addView(percentText);
+  SeekBar pct=new SeekBar(this);pct.setMax(50);pct.setProgress(20);valBox.addView(pct);
+  TextView recommendation=txt("Máximo sugerido: —",20,lime,true);recommendation.setPadding(0,9,0,6);valBox.addView(recommendation);
+  TextView riskNote=small("Estimación orientativa; se basa en el precio de venta rápida que tú indiques, no en el precio nuevo del artículo.",0xffa5baac);valBox.addView(riskNote);
+  Runnable recalc=()->{try{long v=cents(rapidValue);int percent=20+pct.getProgress();recommendation.setText("Máximo sugerido ("+percent+"%): "+money(v*percent/100));}catch(Exception ex){recommendation.setText("Introduce un valor válido");}};
+  pct.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean user){percentText.setText("Porcentaje a prestar: "+(20+v)+"%");recalc.run();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+  rapidValue.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){recalc.run();}public void afterTextChanged(android.text.Editable e){}});
+  recalc.run();
   if(!calc){
    name=field("Nombre completo","",false);fieldBox(c,"Cliente",name,"♙");
    phone=field("(809) 000-0000","",false);fieldBox(c,"Teléfono / identificación",phone,"☎");
-   item=field("Ej.: celular Samsung, número de serie...","",false);fieldBox(c,"Artículo en garantía",item,"⬡");
+   identification=field("Número de cédula / identificación","",false);fieldBox(c,"Cédula / identificación",identification,"▤");
+   address=field("Dirección del cliente","",false);fieldBox(c,"Dirección",address,"⌂");
+   item=field("Ej.: televisor Samsung 43 pulgadas","",false);fieldBox(c,"Artículo en garantía",item,"⬡");
+   serial=field("Marca, modelo, serie / IMEI, estado y accesorios","",false);fieldBox(c,"Detalles del artículo",serial,"▣");
   }
   EditText amount=field("Monto RD$","3000",true);fieldBox(c,"Monto (RD$)",amount,"◉");
   EditText rate=field("Tasa de interés mensual %","5",true);fieldBox(c,"Interés mensual (%)",rate,"%");
   EditText days=field("Días del empeño","7",true);fieldBox(c,"Duración (días)",days,"▣");
-  final EditText n=name,t=phone,it=item;
+  final EditText n=name,t=phone,it=item,ci=identification,ad=address,se=serial;
   if(calc){
    LinearLayout results=panel();results.addView(txt("RESULTADO ESTIMADO",14,lime,true));TextView interestText=txt("Interés:  —",19,Color.WHITE,true);interestText.setPadding(0,14,0,7);results.addView(interestText);TextView totalText=txt("Total a cobrar:  —",22,lime,true);results.addView(totalText);
    button("▦  CALCULAR INTERÉS",()->{try{long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();long g=interest(a,r,d);interestText.setText("Interés:  "+money(g));totalText.setText("Total a cobrar:  "+money(a+g));}catch(Exception ex){msg("Revisa el monto, la tasa y los días");}});
@@ -91,8 +105,10 @@ public class MainActivity extends Activity {
    button("✓  REGISTRAR EMPEÑO",()->{try{
     long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());
     if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();
+    long quick=cents(rapidValue);if(quick<=0){msg("Introduce un valor de venta rápida válido");return;}
+    if(a>quick*(20+pct.getProgress())/100){new AlertDialog.Builder(this).setTitle("Préstamo superior a lo sugerido").setMessage("El monto supera el porcentaje recomendado. Revisa el riesgo antes de continuar.").setPositiveButton("Entendido",null).show();return;}
     if(n.getText().toString().trim().isEmpty()||it.getText().toString().trim().isEmpty()||a>available()){msg("Completa cliente y garantía; verifica el saldo disponible");return;}
-    JSONObject x=new JSONObject();x.put("name",n.getText().toString().trim());x.put("phone",t.getText().toString());x.put("item",it.getText().toString().trim());x.put("amount",a);x.put("balance",a);x.put("rate",r);x.put("date",LocalDate.now().toString());x.put("last",LocalDate.now().toString());x.put("due",LocalDate.now().plusDays(d).toString());x.put("accrued",0);x.put("payments",new JSONArray());loans.put(x);save();home();
+    JSONObject x=new JSONObject();x.put("name",n.getText().toString().trim());x.put("phone",t.getText().toString());x.put("identification",ci.getText().toString());x.put("address",ad.getText().toString());x.put("item",it.getText().toString().trim());x.put("serial",se.getText().toString());x.put("quickValue",quick);x.put("loanPercent",20+pct.getProgress());x.put("amount",a);x.put("balance",a);x.put("rate",r);x.put("date",LocalDate.now().toString());x.put("last",LocalDate.now().toString());x.put("due",LocalDate.now().plusDays(d).toString());x.put("accrued",0);x.put("payments",new JSONArray());loans.put(x);save();home();
    }catch(Exception ex){msg("Revisa los datos numéricos");}});
    TextView balance=small("Saldo disponible para prestar: "+money(available()),0xffa9c3b3);balance.setGravity(Gravity.CENTER);balance.setPadding(0,12,0,7);root.addView(balance);
   }
@@ -144,10 +160,14 @@ public class MainActivity extends Activity {
   LinearLayout client=panel();client.addView(txt("♙  "+x.optString("name"),20,Color.WHITE,true));
   client.addView(small("☎  "+x.optString("phone"),0xffbbd7c4));
   fieldRow(client,"⬡  Garantía",x.optString("item"));
+  if(x.has("serial"))fieldRow(client,"▤  Marca / serie",x.optString("serial"));
+  if(x.has("quickValue"))fieldRow(client,"◇  Valor venta rápida",money(x.optLong("quickValue")));
   fieldRow(client,"▣  Fecha del empeño",x.optString("date"));
   fieldRow(client,"▣  Fecha de vencimiento",x.optString("due"));
   long g=accrued(x);fieldRow(client,"◉  Capital pendiente",money(x.optLong("balance")));
   fieldRow(client,"%  Interés acumulado",money(g));
+  button("↓  DESCARGAR PLANILLA PDF",()->exportContract(x,false));
+  button("↗  ENVIAR PLANILLA POR WHATSAPP",()->exportContract(x,true));
   LinearLayout pay=panel();pay.addView(txt("REGISTRAR PAGO",15,lime,true));
   EditText payment=field("Monto recibido (RD$)","",true);fieldBox(pay,"Importe recibido",payment,"◉");
   button("▣  REGISTRAR PAGO",()->{
@@ -184,6 +204,20 @@ public class MainActivity extends Activity {
   LinearLayout goal=panel();goal.addView(txt("META MENSUAL DE INTERESES",14,Color.WHITE,true));TextView amount=txt(money(earnings(true))+" / RD$5,000.00",19,lime,true);amount.setPadding(0,13,0,13);goal.addView(amount);
   ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(500000);progress.setProgress((int)Math.min(500000,earnings(true)));progress.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));goal.addView(progress,new LinearLayout.LayoutParams(-1,9));
   footer(4);
+ }
+ void exportContract(JSONObject loan,boolean whatsapp){
+  try{
+   java.io.File pdf=ContractPdf.create(this,loan);
+   Uri uri=Uri.parse("content://com.empenaya.app.pdf/contract/"+pdf.getName());
+   Intent send=new Intent(Intent.ACTION_SEND);send.setType("application/pdf");send.putExtra(Intent.EXTRA_STREAM,uri);
+   send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+   if(whatsapp){
+    send.setPackage("com.whatsapp");
+    if(send.resolveActivity(getPackageManager())==null)send.setPackage(null);
+   }
+   if(!whatsapp){Intent chooser=Intent.createChooser(send,"Guardar o compartir planilla PDF");startActivity(chooser);}
+   else startActivity(Intent.createChooser(send,"Enviar planilla por WhatsApp"));
+  }catch(Exception ex){msg("No se pudo preparar la planilla: "+ex.getMessage());}
  }
  void reportTile(LinearLayout parent,String title,String amount){
   LinearLayout tile=column();tile.setPadding(12,16,9,17);tile.setBackground(shape(0xff10291b,17,0xff336c47));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(3,3,3,3);parent.addView(tile,p);tile.addView(txt(title,12,0xffc1d6c6,true));TextView value=txt(amount,17,lime,true);value.setPadding(0,12,0,0);tile.addView(value);
