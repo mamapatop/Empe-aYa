@@ -70,6 +70,8 @@ public class MainActivity extends Activity {
  void tile(LinearLayout parent,String icon,String title,boolean primary,Runnable action){LinearLayout c=column();c.setGravity(Gravity.CENTER);c.setMinimumHeight(126);c.setPadding(4,12,4,12);c.setBackground(shape(primary?0xff09401b:0xff171e1a,19,primary?lime:0xff43554a));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(4,0,4,0);parent.addView(c,p);TextView i=txt(icon,34,lime,true);i.setGravity(Gravity.CENTER);c.addView(i);TextView t=txt(title,13,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setPadding(0,8,0,0);c.addView(t);c.setOnClickListener(v->action.run());}
  void nav(LinearLayout parent,String icon,String title,boolean active,Runnable action){LinearLayout c=column();c.setGravity(Gravity.CENTER);c.setPadding(1,8,1,8);if(active)c.setBackground(shape(0xff075b1e,16,0));parent.addView(c,new LinearLayout.LayoutParams(0,-2,1));TextView i=txt(icon,23,active?lime:Color.WHITE,true);i.setGravity(Gravity.CENTER);c.addView(i);TextView t=txt(title,11,Color.WHITE,false);t.setGravity(Gravity.CENTER);c.addView(t);c.setOnClickListener(v->action.run());}
   long interest(long amount,double rate,long days){return Math.round(amount*rate/100*days/30);}
+ long termInterest(long amount,double rate){return Math.round(amount*rate/100.0);}
+ double presetRate(int days){return days==7?10:days==15?15:days==30?18:-1;}
  void form(boolean calc){
   screen(calc?"Calculadora":"Nuevo empeño");
   LinearLayout c=panel();c.addView(txt(calc?"SIMULADOR DE PRÉSTAMOS":"INFORMACIÓN DEL EMPEÑO",14,lime,true));
@@ -94,8 +96,17 @@ public class MainActivity extends Activity {
    serial=field("Marca, modelo, serie / IMEI, estado y accesorios","",false);fieldBox(c,"Detalles del artículo",serial,"▣");
   }
   EditText amount=field("Monto RD$","3000",true);fieldBox(c,"Monto (RD$)",amount,"◉");
-  EditText rate=field("Tasa de interés mensual %","5",true);fieldBox(c,"Interés mensual (%)",rate,"%");
+  EditText rate=field("Interés del plazo (%)","10",true);fieldBox(c,"Interés total para el período (%)",rate,"%");
   EditText days=field("Días del empeño","7",true);fieldBox(c,"Duración (días)",days,"▣");
+  LinearLayout presets=row();LinearLayout.LayoutParams pr=new LinearLayout.LayoutParams(-1,-2);pr.setMargins(0,11,0,8);root.addView(presets,pr);
+  for(int duration:new int[]{7,15,30}){
+    int percent=(int)presetRate(duration);
+    TextView choice=txt(duration+" días  •  "+percent+"%",12,lime,true);choice.setGravity(Gravity.CENTER);choice.setPadding(3,12,3,12);
+    choice.setBackground(shape(0xff11331d,12,0xff315a3a));
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);cp.setMargins(3,0,3,0);presets.addView(choice,cp);
+    choice.setOnClickListener(v->{days.setText(String.valueOf(duration));rate.setText(String.valueOf(percent));});
+  }
+  TextView periodTip=small("El porcentaje elegido corresponde al plazo completo. No se divide entre 30 días.",0xffa9c0ad);periodTip.setPadding(0,5,0,9);root.addView(periodTip);
   final EditText n=name,t=phone,it=item,ci=identification,ad=address,se=serial;
   if(calc){
    LinearLayout results=panel();
@@ -108,9 +119,9 @@ public class MainActivity extends Activity {
    Runnable calculate=()->{try{
     long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());
     if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();
-    long gain=interest(a,r,d);
+    long gain=termInterest(a,r);
     loanText.setText("Capital prestado: "+money(a));
-    periodText.setText("Interés de "+d+" días: "+String.format(Locale.US,"%.2f",r*d/30.0)+"% del capital");
+    periodText.setText("Interés del período de "+d+" días: "+String.format(Locale.US,"%.2f",r)+"% del capital");
     gainText.setText("TU GANANCIA: "+money(gain));
     totalText.setText("TOTAL QUE PAGA EL CLIENTE: "+money(a+gain));
    }catch(Exception ex){loanText.setText("Capital prestado: —");periodText.setText("Revisa el interés y el plazo");gainText.setText("TU GANANCIA: —");totalText.setText("TOTAL QUE PAGA EL CLIENTE: —");}};
@@ -122,7 +133,7 @@ public class MainActivity extends Activity {
    amount.addTextChangedListener(autoCalculate);rate.addTextChangedListener(autoCalculate);days.addTextChangedListener(autoCalculate);
    calculate.run();
    button("▦  ACTUALIZAR CÁLCULO",calculate);
-   TextView note=small("Interés simple proporcional: capital × porcentaje mensual × días ÷ 30. Tasa orientativa; verifica el límite legal aplicable.",0xffb0c1b4);note.setPadding(2,16,2,9);root.addView(note);
+   TextView note=small("Interés del plazo = capital × tasa pactada / 100. Tasas de ejemplo configuradas según tu solicitud, pendientes de validar legalmente.",0xffb0c1b4);note.setPadding(2,16,2,9);root.addView(note);
   }else{
    button("✓  REGISTRAR EMPEÑO",()->{try{
     long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());
@@ -130,7 +141,7 @@ public class MainActivity extends Activity {
     long quick=cents(rapidValue);if(quick<=0){msg("Introduce un valor de venta rápida válido");return;}
     if(a>quick*(20+pct.getProgress())/100){new AlertDialog.Builder(this).setTitle("Préstamo superior a lo sugerido").setMessage("El monto supera el porcentaje recomendado. Revisa el riesgo antes de continuar.").setPositiveButton("Entendido",null).show();return;}
     if(n.getText().toString().trim().isEmpty()||it.getText().toString().trim().isEmpty()||a>available()){msg("Completa cliente y garantía; verifica el saldo disponible");return;}
-    JSONObject x=new JSONObject();x.put("name",n.getText().toString().trim());x.put("phone",t.getText().toString());x.put("identification",ci.getText().toString());x.put("address",ad.getText().toString());x.put("item",it.getText().toString().trim());x.put("serial",se.getText().toString());x.put("quickValue",quick);x.put("loanPercent",20+pct.getProgress());x.put("amount",a);x.put("balance",a);x.put("rate",r);x.put("date",LocalDate.now().toString());x.put("last",LocalDate.now().toString());x.put("due",LocalDate.now().plusDays(d).toString());x.put("accrued",0);x.put("payments",new JSONArray());loans.put(x);save();home();
+    JSONObject x=new JSONObject();x.put("name",n.getText().toString().trim());x.put("phone",t.getText().toString());x.put("identification",ci.getText().toString());x.put("address",ad.getText().toString());x.put("item",it.getText().toString().trim());x.put("serial",se.getText().toString());x.put("quickValue",quick);x.put("loanPercent",20+pct.getProgress());x.put("amount",a);x.put("balance",a);x.put("rate",r);x.put("rateMode","term");x.put("date",LocalDate.now().toString());x.put("last",LocalDate.now().toString());x.put("due",LocalDate.now().plusDays(d).toString());x.put("accrued",0);x.put("payments",new JSONArray());loans.put(x);save();home();
    }catch(Exception ex){msg("Revisa los datos numéricos");}});
    TextView balance=small("Saldo disponible para prestar: "+money(available()),0xffa9c3b3);balance.setGravity(Gravity.CENTER);balance.setPadding(0,12,0,7);root.addView(balance);
   }
@@ -174,7 +185,16 @@ public class MainActivity extends Activity {
   if(count==0){TextView empty=txt("▣\nNo se encontraron empeños",17,0xff9db7a5,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,50,0,50);target.addView(empty);}
  }
 
- long accrued(JSONObject x){return x.optLong("accrued")+interest(x.optLong("balance"),x.optDouble("rate"),Math.max(0,ChronoUnit.DAYS.between(LocalDate.parse(x.optString("last")),LocalDate.now())));}
+ long accrued(JSONObject x){
+  if("term".equals(x.optString("rateMode"))){
+   // En préstamos a tasa fija, el interés del plazo se carga una vez y luego
+   // los pagos pendientes se mantienen en accrued.
+   if(x.optBoolean("termCharged",false))return x.optLong("accrued");
+   return x.optLong("accrued")+termInterest(x.optLong("balance"),x.optDouble("rate"));
+  }
+  return x.optLong("accrued")+interest(x.optLong("balance"),x.optDouble("rate"),
+   Math.max(0,ChronoUnit.DAYS.between(LocalDate.parse(x.optString("last")),LocalDate.now())));
+ }
 
  void detail(int k){
   JSONObject x=loans.optJSONObject(k);if(x==null){list();return;}
@@ -195,7 +215,7 @@ public class MainActivity extends Activity {
   button("▣  REGISTRAR PAGO",()->{
    try{long a=cents(payment),b=x.optLong("balance"),i=accrued(x);if(a<=0||a>b+i)throw new Exception();
     long ip=Math.min(a,i),cp=a-ip;JSONObject p=new JSONObject();p.put("date",LocalDate.now().toString());p.put("interest",ip);p.put("principal",cp);
-    x.optJSONArray("payments").put(p);x.put("balance",b-cp);x.put("accrued",i-ip);x.put("last",LocalDate.now().toString());save();detail(k);
+    x.optJSONArray("payments").put(p);x.put("balance",b-cp);x.put("accrued",i-ip);if("term".equals(x.optString("rateMode")))x.put("termCharged",true);x.put("last",LocalDate.now().toString());save();detail(k);
    }catch(Exception ex){msg("Pago inválido o superior a la deuda");}
   });
   LinearLayout history=panel();history.addView(txt("◷  HISTORIAL DE PAGOS",16,lime,true));
