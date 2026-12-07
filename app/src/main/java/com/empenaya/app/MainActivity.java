@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
   ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(500000);bar.setProgress((int)Math.min(500000,earnings(true)));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,10);bp.topMargin=9;root.addView(bar,bp);
   LinearLayout grid1=row(),grid2=row();LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.topMargin=18;
   tile(grid1,"▣","Nuevo\nempeño",true,()->form(false));tile(grid1,"▦","Calculadora",false,()->form(true));tile(grid1,"◷","Empeños y\nvencimientos",false,()->list());root.addView(grid1,gp);
-  tile(grid2,"◉","Capital\naportado",false,()->capitalScreen());tile(grid2,"⬡","Planillas PDF\ny artículos",false,()->list());tile(grid2,"▥","Reportes",false,()->reports());LinearLayout.LayoutParams gp2=new LinearLayout.LayoutParams(-1,-2);gp2.topMargin=10;root.addView(grid2,gp2);
+  tile(grid2,"◉","Capital\naportado",false,()->capitalScreen());tile(grid2,"⬡","Descargar\nplanilla PDF",false,()->exportContract(new JSONObject(),false));tile(grid2,"▥","Reportes",false,()->reports());LinearLayout.LayoutParams gp2=new LinearLayout.LayoutParams(-1,-2);gp2.topMargin=10;root.addView(grid2,gp2);
   LinearLayout upcoming=column();upcoming.setPadding(17,17,17,19);upcoming.setBackground(shape(0xff102019,22,0xff315c45));LinearLayout.LayoutParams up=new LinearLayout.LayoutParams(-1,-2);up.topMargin=23;root.addView(upcoming,up);
   TextView dueTitle=txt("▣  Próximos vencimientos      ›",19,Color.WHITE,true);upcoming.addView(dueTitle);dueTitle.setOnClickListener(v->list());
   int count=0;LocalDate today=LocalDate.now();
