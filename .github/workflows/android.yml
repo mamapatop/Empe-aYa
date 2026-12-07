@@ -2,7 +2,7 @@ name: Compilar Empena Ya APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, redesign-premium-dark-green]
   workflow_dispatch:
 
 permissions:
