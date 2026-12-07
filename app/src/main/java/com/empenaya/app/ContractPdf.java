@@ -77,9 +77,9 @@ public final class ContractPdf {
   long amount=x.optLong("amount"), days=0;
   try{days=ChronoUnit.DAYS.between(LocalDate.parse(date),LocalDate.parse(due));}catch(Exception ignored){}
   double rate=x.optDouble("rate",0);
-  long interest=Math.round(amount*rate/100.0*days/30.0);
+  long interest="term".equals(x.optString("rateMode"))?Math.round(amount*rate/100.0):Math.round(amount*rate/100.0*days/30.0);
   field(c,"Monto prestado",blank?"":money(amount),36,403,163);
-  field(c,"Interés mensual (%)",blank?"":String.format(Locale.US,"%.2f %%",rate),217,403,162);
+  field(c,"Interés ("+("term".equals(x.optString("rateMode"))?"del plazo":"mensual")+") (%)",blank?"":String.format(Locale.US,"%.2f %%",rate),217,403,162);
   field(c,"Plazo (días)",blank?"":String.valueOf(days),397,403,179);
   field(c,"Fecha de vencimiento",due,36,445,163);
   field(c,"Interés del plazo",blank?"":money(interest),217,445,162);
