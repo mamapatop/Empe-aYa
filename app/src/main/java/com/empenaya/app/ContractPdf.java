@@ -60,9 +60,10 @@ public final class ContractPdf {
   text(c,"EMPEÑA YA",81,32,20,Color.WHITE,true);
   text(c,"CONTRATO Y RECIBO DE EMPEÑO",81,49,9,Color.rgb(200,228,208),true);
   text(c,"FORMULARIO DE UNA PÁGINA",425,49,8,Color.WHITE,false);
-  String date=x.optString("date",LocalDate.now().toString());
+  boolean blank=!x.has("amount") && !x.has("name");
+  String date=blank?"":x.optString("date",LocalDate.now().toString());
   String due=x.optString("due","");
-  String number="EY-"+date.replace("-","")+"-"+Math.abs(x.optString("name","").hashCode()%10000);
+  String number=blank?"":"EY-"+date.replace("-","")+"-"+Math.abs(x.optString("name","").hashCode()%10000);
   field(c,"N.º de operación",number,36,87,250);field(c,"Fecha",date,326,87,250);
   heading(c,"1","DATOS DEL CLIENTE",134);
   field(c,"Nombre completo",x.optString("name"),36,152,540);
@@ -77,12 +78,12 @@ public final class ContractPdf {
   try{days=ChronoUnit.DAYS.between(LocalDate.parse(date),LocalDate.parse(due));}catch(Exception ignored){}
   double rate=x.optDouble("rate",0);
   long interest=Math.round(amount*rate/100.0*days/30.0);
-  field(c,"Monto prestado",money(amount),36,403,163);
-  field(c,"Interés mensual (%)",String.format(Locale.US,"%.2f %%",rate),217,403,162);
-  field(c,"Plazo (días)",String.valueOf(days),397,403,179);
+  field(c,"Monto prestado",blank?"":money(amount),36,403,163);
+  field(c,"Interés mensual (%)",blank?"":String.format(Locale.US,"%.2f %%",rate),217,403,162);
+  field(c,"Plazo (días)",blank?"":String.valueOf(days),397,403,179);
   field(c,"Fecha de vencimiento",due,36,445,163);
-  field(c,"Interés del plazo",money(interest),217,445,162);
-  field(c,"Total del plazo",money(amount+interest),397,445,179);
+  field(c,"Interés del plazo",blank?"":money(interest),217,445,162);
+  field(c,"Total del plazo",blank?"":money(amount+interest),397,445,179);
   heading(c,"4","ACUERDOS, VENCIMIENTO Y PRÓRROGA",495);
   String clause="El cliente declara que entrega voluntariamente el artículo como garantía y que está facultado para hacerlo. Las partes confirman el monto, interés, plazo, estado del artículo y vencimiento. Incumplimiento: si no se paga en la fecha acordada y no existe una prórroga firmada, el acreedor podrá iniciar el procedimiento legal de ejecución de la garantía, que puede conducir a su venta o adjudicación conforme a la ley aplicable. El artículo no pasa automáticamente a ser propiedad del acreedor por el solo vencimiento. Prórroga: solo será válida si ambas partes firman un acuerdo escrito con nueva fecha y condiciones. Los pagos, la devolución del bien y la ejecución se documentarán por escrito.";
   wrap(c,clause,39,510,533,11.9f,8,DARK);
