@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
   ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(500000);bar.setProgress((int)Math.min(500000,earnings(true)));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,10);bp.topMargin=9;root.addView(bar,bp);
   LinearLayout grid1=row(),grid2=row();LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.topMargin=18;
   tile(grid1,"▣","Nuevo\nempeño",true,()->form(false));tile(grid1,"▦","Calculadora",false,()->form(true));tile(grid1,"◷","Empeños y\nvencimientos",false,()->list());root.addView(grid1,gp);
-  tile(grid2,"◉","Capital\naportado",false,()->capitalScreen());tile(grid2,"⬡","Inventario de\nartículos",false,()->list());tile(grid2,"▥","Reportes",false,()->reports());LinearLayout.LayoutParams gp2=new LinearLayout.LayoutParams(-1,-2);gp2.topMargin=10;root.addView(grid2,gp2);
+  tile(grid2,"◉","Capital\naportado",false,()->capitalScreen());tile(grid2,"⬡","Planillas PDF\ny artículos",false,()->list());tile(grid2,"▥","Reportes",false,()->reports());LinearLayout.LayoutParams gp2=new LinearLayout.LayoutParams(-1,-2);gp2.topMargin=10;root.addView(grid2,gp2);
   LinearLayout upcoming=column();upcoming.setPadding(17,17,17,19);upcoming.setBackground(shape(0xff102019,22,0xff315c45));LinearLayout.LayoutParams up=new LinearLayout.LayoutParams(-1,-2);up.topMargin=23;root.addView(upcoming,up);
   TextView dueTitle=txt("▣  Próximos vencimientos      ›",19,Color.WHITE,true);upcoming.addView(dueTitle);dueTitle.setOnClickListener(v->list());
   int count=0;LocalDate today=LocalDate.now();
@@ -205,19 +205,35 @@ public class MainActivity extends Activity {
   ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(500000);progress.setProgress((int)Math.min(500000,earnings(true)));progress.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));goal.addView(progress,new LinearLayout.LayoutParams(-1,9));
   footer(4);
  }
+
  void exportContract(JSONObject loan,boolean whatsapp){
   try{
    java.io.File pdf=ContractPdf.create(this,loan);
-   Uri uri=Uri.parse("content://com.empenaya.app.pdf/contract/"+pdf.getName());
-   Intent send=new Intent(Intent.ACTION_SEND);send.setType("application/pdf");send.putExtra(Intent.EXTRA_STREAM,uri);
-   send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-   if(whatsapp){
-    send.setPackage("com.whatsapp");
-    if(send.resolveActivity(getPackageManager())==null)send.setPackage(null);
+   if(!whatsapp && android.os.Build.VERSION.SDK_INT>=29){
+    android.content.ContentValues values=new android.content.ContentValues();
+    values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,"EmpeñaYa_Contrato_"+System.currentTimeMillis()+".pdf");
+    values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/pdf");
+    values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS+"/EmpeñaYa");
+    Uri saved=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+    if(saved==null)throw new Exception("No fue posible guardar el PDF");
+    try(java.io.FileInputStream in=new java.io.FileInputStream(pdf);java.io.OutputStream out=getContentResolver().openOutputStream(saved)){
+     if(out==null)throw new Exception("No fue posible abrir la descarga");
+     byte[] buf=new byte[8192];int read;while((read=in.read(buf))!=-1)out.write(buf,0,read);
+    }catch(Exception error){getContentResolver().delete(saved,null,null);throw error;}
+    new AlertDialog.Builder(this).setTitle("Planilla descargada").setMessage("Archivo guardado en Descargas / EmpeñaYa. Puedes enviarlo por WhatsApp o imprimirlo.").setPositiveButton("Aceptar",null).setNeutralButton("Compartir", (dialog,which)->shareContract(saved,false)).show();
+    return;
    }
-   if(!whatsapp){Intent chooser=Intent.createChooser(send,"Guardar o compartir planilla PDF");startActivity(chooser);}
-   else startActivity(Intent.createChooser(send,"Enviar planilla por WhatsApp"));
+   Uri uri=Uri.parse("content://com.empenaya.app.pdf/contract/"+pdf.getName());
+   shareContract(uri,whatsapp);
   }catch(Exception ex){msg("No se pudo preparar la planilla: "+ex.getMessage());}
+ }
+ void shareContract(Uri uri,boolean whatsapp){
+  Intent send=new Intent(Intent.ACTION_SEND);send.setType("application/pdf");
+  send.putExtra(Intent.EXTRA_STREAM,uri);send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+  send.setClipData(android.content.ClipData.newUri(getContentResolver(),"Planilla de empeño",uri));
+  if(whatsapp)send.setPackage("com.whatsapp");
+  try{startActivity(Intent.createChooser(send,whatsapp?"Enviar planilla por WhatsApp":"Guardar o compartir PDF"));}
+  catch(android.content.ActivityNotFoundException ex){send.setPackage(null);startActivity(Intent.createChooser(send,"Compartir planilla PDF"));}
  }
  void reportTile(LinearLayout parent,String title,String amount){
   LinearLayout tile=column();tile.setPadding(12,16,9,17);tile.setBackground(shape(0xff10291b,17,0xff336c47));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(3,3,3,3);parent.addView(tile,p);tile.addView(txt(title,12,0xffc1d6c6,true));TextView value=txt(amount,17,lime,true);value.setPadding(0,12,0,0);tile.addView(value);
