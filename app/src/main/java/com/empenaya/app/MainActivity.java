@@ -77,8 +77,8 @@ public class MainActivity extends Activity {
   EditText rapidValue=field("Valor de venta rápida del artículo","10000",true);
   fieldBox(c,"Valor estimado de venta rápida (RD$)",rapidValue,"◇");
   LinearLayout valBox=panel();valBox.addView(txt("EVALUACIÓN DE LA GARANTÍA",14,lime,true));
-  TextView percentText=txt("Porcentaje a prestar: 40%",14,Color.WHITE,true);valBox.addView(percentText);
-  SeekBar pct=new SeekBar(this);pct.setMax(50);pct.setProgress(20);valBox.addView(pct);
+  TextView percentText=txt("Porcentaje a prestar: 50%",14,Color.WHITE,true);valBox.addView(percentText);
+  SeekBar pct=new SeekBar(this);pct.setMax(50);pct.setProgress(30);valBox.addView(pct);
   TextView recommendation=txt("Máximo sugerido: —",20,lime,true);recommendation.setPadding(0,9,0,6);valBox.addView(recommendation);
   TextView riskNote=small("Estimación orientativa; se basa en el precio de venta rápida que tú indiques, no en el precio nuevo del artículo.",0xffa5baac);valBox.addView(riskNote);
   Runnable recalc=()->{try{long v=cents(rapidValue);int percent=20+pct.getProgress();recommendation.setText("Máximo sugerido ("+percent+"%): "+money(v*percent/100));}catch(Exception ex){recommendation.setText("Introduce un valor válido");}};
@@ -98,9 +98,31 @@ public class MainActivity extends Activity {
   EditText days=field("Días del empeño","7",true);fieldBox(c,"Duración (días)",days,"▣");
   final EditText n=name,t=phone,it=item,ci=identification,ad=address,se=serial;
   if(calc){
-   LinearLayout results=panel();results.addView(txt("RESULTADO ESTIMADO",14,lime,true));TextView interestText=txt("Interés:  —",19,Color.WHITE,true);interestText.setPadding(0,14,0,7);results.addView(interestText);TextView totalText=txt("Total a cobrar:  —",22,lime,true);results.addView(totalText);
-   button("▦  CALCULAR INTERÉS",()->{try{long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();long g=interest(a,r,d);interestText.setText("Interés:  "+money(g));totalText.setText("Total a cobrar:  "+money(a+g));}catch(Exception ex){msg("Revisa el monto, la tasa y los días");}});
-   TextView note=small("Cálculo simple por días / 30. Verifica que la tasa cumpla la normativa aplicable.",0xffb0c1b4);note.setPadding(2,16,2,9);root.addView(note);
+   LinearLayout results=panel();
+   results.addView(txt("RESUMEN DEL EMPEÑO",15,lime,true));
+   TextView loanText=txt("Capital prestado: —",17,Color.WHITE,true);loanText.setPadding(0,13,0,5);results.addView(loanText);
+   TextView periodText=txt("Interés del plazo (7 días): —",16,0xffb8d5c2,false);periodText.setPadding(0,3,0,6);results.addView(periodText);
+   TextView gainText=txt("TU GANANCIA: —",21,lime,true);gainText.setPadding(0,12,0,12);results.addView(gainText);
+   TextView totalText=txt("TOTAL QUE PAGA EL CLIENTE: —",20,Color.WHITE,true);results.addView(totalText);
+   TextView explanation=small("La garantía cubre el riesgo: su valor no se suma al pago ni cambia el interés.",0xffaac2b1);explanation.setPadding(0,15,0,9);results.addView(explanation);
+   Runnable calculate=()->{try{
+    long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());
+    if(a<=0||!Double.isFinite(r)||r<0||r>100||d<1||d>3650)throw new Exception();
+    long gain=interest(a,r,d);
+    loanText.setText("Capital prestado: "+money(a));
+    periodText.setText("Interés de "+d+" días: "+String.format(Locale.US,"%.2f",r*d/30.0)+"% del capital");
+    gainText.setText("TU GANANCIA: "+money(gain));
+    totalText.setText("TOTAL QUE PAGA EL CLIENTE: "+money(a+gain));
+   }catch(Exception ex){loanText.setText("Capital prestado: —");periodText.setText("Revisa el interés y el plazo");gainText.setText("TU GANANCIA: —");totalText.setText("TOTAL QUE PAGA EL CLIENTE: —");}};
+   android.text.TextWatcher autoCalculate=new android.text.TextWatcher(){
+    public void beforeTextChanged(CharSequence s,int st,int count,int after){}
+    public void onTextChanged(CharSequence s,int st,int before,int count){calculate.run();}
+    public void afterTextChanged(android.text.Editable e){}
+   };
+   amount.addTextChangedListener(autoCalculate);rate.addTextChangedListener(autoCalculate);days.addTextChangedListener(autoCalculate);
+   calculate.run();
+   button("▦  ACTUALIZAR CÁLCULO",calculate);
+   TextView note=small("Interés simple proporcional: capital × porcentaje mensual × días ÷ 30. Tasa orientativa; verifica el límite legal aplicable.",0xffb0c1b4);note.setPadding(2,16,2,9);root.addView(note);
   }else{
    button("✓  REGISTRAR EMPEÑO",()->{try{
     long a=cents(amount);double r=Double.parseDouble(rate.getText().toString());int d=Integer.parseInt(days.getText().toString());
